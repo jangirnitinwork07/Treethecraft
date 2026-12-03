@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/contact.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/art_image.dart';
 import '../../core/widgets/common.dart';
@@ -214,6 +215,36 @@ class _InfoPanel extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.sage,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => openArtistWhatsApp(context, paintingInquiryMessage(painting)),
+                icon: const Icon(Icons.chat_outlined, size: 18),
+                label: const Text('Ask Artist on WhatsApp'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Builder(
+              builder: (btnContext) => context.isMobile
+                  ? IconButton.outlined(
+                      tooltip: 'Share',
+                      onPressed: () => sharePainting(btnContext, painting),
+                      icon: const Icon(Icons.share_outlined, size: 20),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: () => sharePainting(btnContext, painting),
+                      icon: const Icon(Icons.share_outlined, size: 18),
+                      label: const Text('Share'),
+                    ),
+            ),
+          ],
+        ),
         const SizedBox(height: 32),
         if (painting.description.isNotEmpty) ...[
           Text('THE STORY', style: AppText.overline()),

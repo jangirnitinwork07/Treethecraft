@@ -14,7 +14,7 @@ except ImportError:
 
 load_dotenv()
 
-MONGO_URI = os.getenv("MONGO_URI", "mongodb+srv://nkjrajotiya303712_db_user:3GR5gjScBDNcNRmk@treethecraft1.mgmgzqk.mongodb.net/")
+MONGO_URI = os.getenv("MONGO_URI")
 DB_NAME = os.getenv("DB_NAME", "treethecraft")
 UPLOAD_DIR = "uploads"
 

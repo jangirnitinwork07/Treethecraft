@@ -45,6 +45,19 @@ class OrderHistoryProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Look up an order from any device using its ID (full or the short
+  /// reference) and the phone number used at checkout. A match is remembered
+  /// on this device so it shows up in the list from now on.
+  Future<Order> lookup(String id, String phone) async {
+    final order = await _service.track(id.trim().replaceAll('#', ''), phone.trim());
+    final refs = _refs.where((r) => r['id'] != order.id).toList()
+      ..insert(0, {'id': order.id, 'phone': order.phone});
+    await _prefs.setString(_key, jsonEncode(refs));
+    _orders = [order, ..._orders.where((o) => o.id != order.id)];
+    notifyListeners();
+    return order;
+  }
+
   Future<void> load() async {
     final refs = _refs;
     _loading = true;

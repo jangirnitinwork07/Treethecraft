@@ -25,9 +25,17 @@ class Settings:
         self.jwt_algorithm: str = "HS256"
         self.jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", "720"))
 
-        self.cors_origins: list[str] = [
-            o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()
+        # Always allowed: the live Firebase Hosting domains and local development.
+        default_origins = [
+            "https://treethecraft-68cc0.web.app",
+            "https://treethecraft-68cc0.firebaseapp.com",
+            "http://localhost",
+            "http://127.0.0.1",
         ]
+        extra = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+        self.cors_origins: list[str] = ["*"] if "*" in extra else list(dict.fromkeys(default_origins + extra))
+        # localhost / 127.0.0.1 on any port (Flutter web dev server picks a random one).
+        self.cors_origin_regex: str = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
 
         self.upload_dir: Path = _resolve_dir(os.getenv("UPLOAD_DIR", "uploads"))
         self.max_upload_bytes: int = int(os.getenv("MAX_UPLOAD_MB", "10")) * 1024 * 1024

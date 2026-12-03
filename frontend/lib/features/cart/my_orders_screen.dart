@@ -9,8 +9,8 @@ import '../../core/widgets/art_image.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/site_scaffold.dart';
 import '../../data/models/order.dart';
+import '../../data/services/api_client.dart';
 import '../../providers/order_history_provider.dart';
-// (apne folder structure ke hisaab se path check karein)
 
 
 /// Orders placed from this device/browser.
@@ -41,7 +41,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
       content = MessageView(
         icon: Icons.receipt_long_outlined,
         title: 'No orders yet',
-        message: 'Orders you place on this device will show up here.',
+        message: 'Orders you place on this device will show up here. '
+            'Ordered from another device? Track it above with your order ID and phone.',
         actionLabel: 'Browse the gallery',
         onAction: () => goToGallery(context),
       );
@@ -68,6 +69,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                       subtitle: 'Track the paintings you have ordered from this device.',
                     ),
                     const SizedBox(height: 28),
+                    const _TrackOrderBox(),
+                    const SizedBox(height: 28),
                     content,
                   ],
                 ),
@@ -75,6 +78,135 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
               const SiteFooter(),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lets buyers who switched browser/device find an order by ID + phone.
+class _TrackOrderBox extends StatefulWidget {
+  const _TrackOrderBox();
+
+  @override
+  State<_TrackOrderBox> createState() => _TrackOrderBoxState();
+}
+
+class _TrackOrderBoxState extends State<_TrackOrderBox> {
+  final _formKey = GlobalKey<FormState>();
+  final _id = TextEditingController();
+  final _phone = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _id.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final order = await context.read<OrderHistoryProvider>().lookup(_id.text, _phone.text);
+      if (!mounted) return;
+      _id.clear();
+      _phone.clear();
+      showMessage(context, 'Found order #${shortId(order.id)} — ${order.status.label}');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.statusCode == 404
+          ? 'No order matches that ID and phone number. Please check both and try again.'
+          : e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final idField = TextFormField(
+      controller: _id,
+      textInputAction: TextInputAction.next,
+      decoration: const InputDecoration(
+        labelText: 'Order ID or reference',
+        hintText: 'e.g. #A1B2C3D4',
+        isDense: true,
+      ),
+      validator: (v) {
+        final t = (v ?? '').trim().replaceAll('#', '');
+        if (t.length < 6) return 'Enter your order ID';
+        if (!RegExp(r'^[0-9a-fA-F]+$').hasMatch(t)) return 'Use the ID from your confirmation';
+        return null;
+      },
+    );
+    final phoneField = TextFormField(
+      controller: _phone,
+      keyboardType: TextInputType.phone,
+      textInputAction: TextInputAction.search,
+      onFieldSubmitted: (_) => _submit(),
+      decoration: const InputDecoration(
+        labelText: 'Phone used at checkout',
+        isDense: true,
+      ),
+      validator: (v) {
+        final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
+        return digits.length < 10 ? 'Enter a valid phone number' : null;
+      },
+    );
+    final button = FilledButton.icon(
+      onPressed: _busy ? null : _submit,
+      icon: _busy
+          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.search, size: 18),
+      label: const Text('Track'),
+    );
+
+    return Panel(
+      padding: const EdgeInsets.all(20),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Track an order', style: AppText.headline(size: 22)),
+            const SizedBox(height: 4),
+            Text(
+              'Placed an order on another phone or browser? Enter its ID and your phone number.',
+              style: AppText.label(),
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, c) {
+                if (c.maxWidth < 560) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [idField, const SizedBox(height: 12), phoneField, const SizedBox(height: 12), button],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: idField),
+                    const SizedBox(width: 12),
+                    Expanded(child: phoneField),
+                    const SizedBox(width: 12),
+                    Padding(padding: const EdgeInsets.only(top: 2), child: button),
+                  ],
+                );
+              },
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: AppText.label(color: AppColors.error)),
+            ],
+          ],
         ),
       ),
     );

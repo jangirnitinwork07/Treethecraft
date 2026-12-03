@@ -36,6 +36,15 @@ enum GalleryFilter {
   }
 }
 
+enum GallerySort {
+  newest('Newest'),
+  priceLowHigh('Price: Low to High'),
+  priceHighLow('Price: High to Low');
+
+  const GallerySort(this.label);
+  final String label;
+}
+
 class GalleryProvider extends ChangeNotifier {
   GalleryProvider(this._service);
 
@@ -43,21 +52,43 @@ class GalleryProvider extends ChangeNotifier {
 
   List<Painting> _all = const [];
   GalleryFilter _filter = GalleryFilter.all;
+  GallerySort _sort = GallerySort.newest;
+  String _query = '';
   bool _loading = false;
   bool _loadedOnce = false;
   String? _error;
 
   GalleryFilter get filter => _filter;
+  GallerySort get sort => _sort;
+  String get query => _query;
   bool get loading => _loading;
   bool get loadedOnce => _loadedOnce;
   String? get error => _error;
   List<Painting> get all => _all;
 
-  /// Available works first, then sold ones, newest first within each group.
+  /// Filtered by category/status and the search text, then sorted.
+  /// Available works always come before sold ones.
   List<Painting> get visible {
-    final list = _all.where(_filter.matches).toList();
+    final q = _query.trim().toLowerCase();
+    final list = _all.where((p) {
+      if (!_filter.matches(p)) return false;
+      if (q.isEmpty) return true;
+      return p.title.toLowerCase().contains(q) || p.description.toLowerCase().contains(q);
+    }).toList();
     list.sort((a, b) {
       if (a.isSold != b.isSold) return a.isSold ? 1 : -1;
+      switch (_sort) {
+        case GallerySort.priceLowHigh:
+          final c = a.price.compareTo(b.price);
+          if (c != 0) return c;
+          break;
+        case GallerySort.priceHighLow:
+          final c = b.price.compareTo(a.price);
+          if (c != 0) return c;
+          break;
+        case GallerySort.newest:
+          break;
+      }
       final ad = a.createdAt ?? DateTime(2000);
       final bd = b.createdAt ?? DateTime(2000);
       return bd.compareTo(ad);
@@ -76,6 +107,18 @@ class GalleryProvider extends ChangeNotifier {
   void setFilter(GalleryFilter filter) {
     if (_filter == filter) return;
     _filter = filter;
+    notifyListeners();
+  }
+
+  void setSort(GallerySort sort) {
+    if (_sort == sort) return;
+    _sort = sort;
+    notifyListeners();
+  }
+
+  void setQuery(String query) {
+    if (_query == query) return;
+    _query = query;
     notifyListeners();
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/contact.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/responsive.dart';
@@ -50,6 +51,7 @@ class OrderSuccessScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _row('Order reference', '#${shortId(order.id)}', selectable: true),
+                        _row('Order ID', order.id, selectable: true),
                         _row('Placed on', formatDateTime(order.createdAt)),
                         _row('Payment', '${order.paymentMethod.label} · ${order.isPaid ? 'Paid' : 'Pay on delivery'}'),
                         if (order.paymentReference != null) _row('Payment ref.', order.paymentReference!),
@@ -65,6 +67,25 @@ class OrderSuccessScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 28),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.sage,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => openArtistWhatsApp(context, orderDetailsMessage(order)),
+                      icon: const Icon(Icons.chat_outlined, size: 18),
+                      label: const Text('Send Order Details on WhatsApp'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Optional — lets the artist know right away.',
+                    textAlign: TextAlign.center,
+                    style: AppText.label(size: 12),
+                  ),
+                  const SizedBox(height: 20),
                   Wrap(
                     spacing: 12,
                     runSpacing: 12,

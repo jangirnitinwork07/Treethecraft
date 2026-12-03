@@ -111,11 +111,30 @@ async def create_order(body: OrderCreate) -> dict:
 
 @router.get("/track/{order_id}", response_model=OrderOut)
 async def track_order(order_id: str, phone: str = Query(min_length=6, max_length=20)) -> dict:
-    """Public lookup for a buyer's own order; the phone number must match."""
-    doc = await get_db().orders.find_one({"_id": parse_object_id(order_id, "Order")})
-    if doc is None or _digits(doc["phone"])[-10:] != _digits(phone)[-10:]:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
-    return serialize(doc)
+    """Public lookup for a buyer's own order; the phone number must match.
+
+    `order_id` may be the full 24-character id or the short reference shown to
+    buyers (its last 6–23 characters, with or without a leading '#').
+    """
+    ref = order_id.strip().lstrip("#").lower()
+    wanted = _digits(phone)[-10:]
+
+    def _matches(doc: Optional[dict]) -> bool:
+        return doc is not None and _digits(doc["phone"])[-10:] == wanted
+
+    db = get_db()
+    if len(ref) == 24:
+        doc = await db.orders.find_one({"_id": parse_object_id(ref, "Order")})
+        if _matches(doc):
+            return serialize(doc)
+    elif 6 <= len(ref) < 24 and re.fullmatch(r"[0-9a-f]+", ref):
+        cursor = db.orders.find(
+            {"$expr": {"$regexMatch": {"input": {"$toString": "$_id"}, "regex": f"{ref}$"}}}
+        ).sort("created_at", -1)
+        async for doc in cursor:
+            if _matches(doc):
+                return serialize(doc)
+    raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
 
 
 # ------------------------------------------------------------------ admin

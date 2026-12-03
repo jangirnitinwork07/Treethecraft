@@ -38,10 +38,13 @@ app = FastAPI(
 )
 
 # The app sends the admin token in an Authorization header (no cookies), so
-# credentials stay off and "*" is allowed for development.
+# credentials stay off. CORS_ORIGINS in .env adds to the defaults below; set it
+# to "*" to allow any origin (handy for development).
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    # Live Firebase Hosting site + any localhost / 127.0.0.1 port (flutter run -d chrome).
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

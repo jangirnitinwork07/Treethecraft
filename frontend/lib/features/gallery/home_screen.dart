@@ -8,6 +8,7 @@ import '../../core/widgets/responsive.dart';
 import '../../core/widgets/site_scaffold.dart';
 import '../../providers/gallery_provider.dart';
 import 'widgets/category_filter_bar.dart';
+import 'widgets/gallery_toolbar.dart';
 import 'widgets/hero_banner.dart';
 import 'widgets/painting_card.dart';
 
@@ -71,7 +72,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 title: gallery.all.isEmpty ? 'The gallery is being hung' : 'Nothing here yet',
                 message: gallery.all.isEmpty
                     ? 'New paintings will appear here soon.'
-                    : 'No paintings match "${gallery.filter.label}". Try another filter.',
+                    : gallery.query.trim().isNotEmpty
+                        ? 'No paintings match "${gallery.query.trim()}"'
+                            '${gallery.filter == GalleryFilter.all ? '' : ' in ${gallery.filter.label}'}. '
+                            'Try a different search.'
+                        : 'No paintings match "${gallery.filter.label}". Try another filter.',
               ),
             );
           } else {
@@ -118,6 +123,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             subtitle: 'Every piece is an original — once it finds a home, it is gone.',
                           ),
                           const SizedBox(height: 24),
+                          GalleryToolbar(
+                            query: gallery.query,
+                            sort: gallery.sort,
+                            onQueryChanged: gallery.setQuery,
+                            onSortChanged: gallery.setSort,
+                          ),
+                          const SizedBox(height: 16),
                           CategoryFilterBar(
                             selected: gallery.filter,
                             onSelected: gallery.setFilter,
