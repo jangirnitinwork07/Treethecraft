@@ -1,13 +1,11 @@
-"""Image storage.
-
-`LocalImageStorage` writes files to the `uploads/` folder, which main.py serves at
-/uploads. To move to Cloudinary or Firebase Storage later, write a class with the
-same two methods (`save` returning a URL, and `delete`) and change `get_storage()`.
-The rest of the app only ever stores and returns the URL string.
-"""
+"""Image storage (Supports Local & Cloudinary automatically)."""
+import os
+import re
 import uuid
 from pathlib import Path
 
+import cloudinary
+import cloudinary.uploader
 from fastapi import HTTPException, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
@@ -69,13 +67,12 @@ class LocalImageStorage:
         return f"{self.url_prefix}/{folder}/{name}"
 
     async def delete(self, url: str | None) -> None:
-        """Delete a previously saved file. Ignores URLs this storage didn't create."""
         if not url or not url.startswith(self.url_prefix + "/"):
             return
         relative = url[len(self.url_prefix) + 1 :]
         path = (self.root / relative).resolve()
         if self.root.resolve() not in path.parents:
-            return  # never delete outside the uploads folder
+            return
 
         def _unlink() -> None:
             try:
@@ -86,8 +83,48 @@ class LocalImageStorage:
         await run_in_threadpool(_unlink)
 
 
-_storage = LocalImageStorage(settings.upload_dir)
+class CloudinaryImageStorage:
+    def __init__(self, cloudinary_url: str) -> None:
+        cloudinary.config(cloudinary_url=cloudinary_url, secure=True)
+
+    async def save(self, data: bytes, ext: str, folder: str) -> str:
+        public_id = uuid.uuid4().hex
+
+        def _upload() -> str:
+            res = cloudinary.uploader.upload(
+                data,
+                folder=f"treethecraft/{folder}",
+                public_id=public_id,
+                resource_type="image",
+            )
+            return res["secure_url"]
+
+        return await run_in_threadpool(_upload)
+
+    async def delete(self, url: str | None) -> None:
+        if not url or "://cloudinary.com" not in url:
+            return
+        match = re.search(r"/upload/(?:v\d+/)?(.+)\.[a-zA-Z0-9]+$", url)
+        if not match:
+            return
+        public_id = match.group(1)
+
+        def _destroy() -> None:
+            try:
+                cloudinary.uploader.destroy(public_id, resource_type="image")
+            except Exception:
+                pass
+
+        await run_in_threadpool(_destroy)
 
 
-def get_storage() -> LocalImageStorage:
+_cloudinary_url = os.getenv("CLOUDINARY_URL", "").strip()
+_storage = (
+    CloudinaryImageStorage(_cloudinary_url)
+    if _cloudinary_url
+    else LocalImageStorage(settings.upload_dir)
+)
+
+
+def get_storage():
     return _storage
